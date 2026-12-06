@@ -67,3 +67,6 @@ target_include_directories(${target_impl}
 
 # Добавляем сборку CMakeLists.txt из папки src
 add_subdirectory(src)
+
+enable_testing()
+add_subdirectory(tests)
