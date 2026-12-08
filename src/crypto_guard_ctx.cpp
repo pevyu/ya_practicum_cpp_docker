@@ -10,6 +10,7 @@
 #include <sstream>
 #include <stdexcept>
 
+namespace CryptoGuard {
 namespace {
 // Размер куска, передаваемого хешу за один Update.
 // Значение непринципиально (это не размер блока SHA-256), влияет только
@@ -97,3 +98,5 @@ void CryptoGuardCtx::Encrypt(std::iostream &, std::iostream &, std::string_view)
 void CryptoGuardCtx::Decrypt(std::iostream &, std::iostream &, std::string_view) const {}
 
 std::string CryptoGuardCtx::CalculateChecksum(std::iostream &in) const { return pimpl_->CalculateChecksum(in); }
+
+}  // namespace CryptoGuard

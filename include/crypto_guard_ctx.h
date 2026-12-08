@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+namespace CryptoGuard {
+
 class CryptoGuardCtx {
 private:
     struct PImpl;
@@ -26,3 +28,5 @@ public:
     void Decrypt(std::iostream &inStream, std::iostream &outStream, std::string_view key) const;
     std::string CalculateChecksum(std::iostream &inStream) const;
 };
+
+}  // namespace CryptoGuard

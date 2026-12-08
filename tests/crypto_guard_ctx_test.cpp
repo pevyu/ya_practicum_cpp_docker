@@ -7,6 +7,8 @@
 
 #include "crypto_guard_ctx.h"
 
+using CryptoGuard::CryptoGuardCtx;
+
 // Интерфейс не допускает копирования, но поддерживает noexcept-перемещение
 static_assert(!std::is_copy_constructible_v<CryptoGuardCtx>);
 static_assert(!std::is_copy_assignable_v<CryptoGuardCtx>);
