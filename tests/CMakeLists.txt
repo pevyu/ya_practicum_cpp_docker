@@ -6,12 +6,11 @@ target_link_libraries(unit_tests
         GTest::gtest
         ${PROJECT_NAME}_impl)
 
-# тесты ниже — без своего main, его даёт GTest::gtest_main;
-# ${PROJECT_NAME}_impl — INTERFACE-библиотека без скомпилированных объектов.
+# тесты ниже — без своего main, его даёт GTest::gtest_main.
+# Реализация линкуется из ${PROJECT_NAME}_impl (статическая библиотека),
+# ручная компиляция исходников из src/ больше не нужна.
 
-add_executable(cmd_options_test
-    cmd_options_test.cpp
-    ${CMAKE_SOURCE_DIR}/src/program_options.cpp)
+add_executable(cmd_options_test cmd_options_test.cpp)
 
 target_link_libraries(cmd_options_test
     PRIVATE
@@ -19,9 +18,7 @@ target_link_libraries(cmd_options_test
         GTest::gtest_main
         ${PROJECT_NAME}_impl)
 
-add_executable(crypto_guard_ctx_test
-    crypto_guard_ctx_test.cpp
-    ${CMAKE_SOURCE_DIR}/src/crypto_guard_ctx.cpp)
+add_executable(crypto_guard_ctx_test crypto_guard_ctx_test.cpp)
 
 target_link_libraries(crypto_guard_ctx_test
     PRIVATE
@@ -33,4 +30,3 @@ target_link_libraries(crypto_guard_ctx_test
 add_test(NAME unit_tests COMMAND unit_tests)
 add_test(NAME cmd_options_test COMMAND cmd_options_test)
 add_test(NAME crypto_guard_ctx_test COMMAND crypto_guard_ctx_test)
-
