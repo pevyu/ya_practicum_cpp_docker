@@ -7,8 +7,9 @@ namespace CryptoGuard {
 
 namespace {
 
-constexpr char kUsage[] = "Использование: app --command encrypt|decrypt|checksum "
-                          "--input <файл> --output <файл> [-p <пароль>]";
+constexpr char kUsage[] = "Использование:\n"
+                          "  app encrypt | decrypt   --input <файл> --output <файл> --password <пароль>\n"
+                          "  app checksum            --input <файл>";
 
 }  // namespace
 
@@ -63,8 +64,17 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
         return;
     }
 
-    if (vm.count("input") == 0 || vm.count("output") == 0) {
-        fail("обязательны опции --input и --output");
+    if (vm.count("input") == 0) {
+        fail("обязательна опция --input");
+        return;
+    }
+
+    if (command == COMMAND_TYPE::CHECKSUM && vm.count("output") != 0) {
+        fail("опция --output не используется для checksum");
+        return;
+    }
+    if (command != COMMAND_TYPE::CHECKSUM && vm.count("output") == 0) {
+        fail("для encrypt и decrypt обязательна опция --output");
         return;
     }
 
@@ -85,7 +95,7 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
     }
 
     // промежуточные переменные для изменения полей класса только при полном успехе
-    const std::string output = vm["output"].as<std::string>();
+    const std::string output = vm.count("output") != 0 ? vm["output"].as<std::string>() : std::string{};
     const std::string password = vm.count("password") != 0 ? vm["password"].as<std::string>() : std::string{};
 
     command_ = command;

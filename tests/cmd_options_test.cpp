@@ -113,11 +113,12 @@ TEST(ProgramOptions, ParsesDecryptCommandWithShortAliases) {
 TEST(ProgramOptions, ParseChecksumCommand) {
     TempFile file;
     ProgramOptions options;
-    Argv argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "sum.txt"};
+    Argv argv{"app", "--command", "checksum", "-i", kExistingFile};
 
     options.Parse(argv.Argc(), argv.Get());
 
     EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::CHECKSUM);
+    EXPECT_TRUE(options.GetOutputFile().empty());
     EXPECT_EQ(options.GetPassword(), "");
 }
 
@@ -166,7 +167,21 @@ TEST(ProgramOptions, RejectsMissingPasswordForEncrypt) {
 TEST(ProgramOptions, RejectsPasswordWithChecksum) {
     TempFile file;
     ProgramOptions options;
-    Argv argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "out.txt", "-p", "secret"};
+    Argv argv{"app", "--command", "checksum", "-i", kExistingFile, "-p", "secret"};
+
+    testing::internal::CaptureStderr();
+    options.Parse(argv.Argc(), argv.Get());
+    const std::string err = testing::internal::GetCapturedStderr();
+
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
+    EXPECT_FALSE(err.empty());
+    EXPECT_TRUE(options.GetInputFile().empty());
+}
+
+TEST(ProgramOptions, RejectsOutputWithChecksum) {
+    TempFile file;
+    ProgramOptions options;
+    Argv argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "out.txt"};
 
     testing::internal::CaptureStderr();
     options.Parse(argv.Argc(), argv.Get());
@@ -192,7 +207,7 @@ TEST(ProgramOptions, RejectsMissingInputFile) {
 TEST(ProgramOptions, RejectsMissingRequiredOption) {
     TempFile file;
     ProgramOptions options;
-    Argv argv{"app", "--command", "checksum", "-i", kExistingFile};
+    Argv argv{"app", "--command", "encrypt", "-i", kExistingFile, "-p", "secret"};
 
     testing::internal::CaptureStderr();
     options.Parse(argv.Argc(), argv.Get());
@@ -259,7 +274,7 @@ TEST(ProgramOptions, SecondParseResetsStalePassword) {
     options.Parse(encrypt_argv.Argc(), encrypt_argv.Get());
     ASSERT_EQ(options.GetCommand(), COMMAND_TYPE::ENCRYPT);
 
-    Argv checksum_argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "sum.txt"};
+    Argv checksum_argv{"app", "--command", "checksum", "-i", kExistingFile};
     options.Parse(checksum_argv.Argc(), checksum_argv.Get());
 
     EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::CHECKSUM);
