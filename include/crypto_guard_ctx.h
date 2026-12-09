@@ -1,7 +1,8 @@
 #pragma once
 
-#include <iostream>
+#include <istream>
 #include <memory>
+#include <ostream>
 #include <string>
 #include <string_view>
 
@@ -24,9 +25,9 @@ public:
     CryptoGuardCtx(CryptoGuardCtx &&) noexcept;
     CryptoGuardCtx &operator=(CryptoGuardCtx &&) noexcept;
 
-    void Encrypt(std::iostream &inStream, std::iostream &outStream, std::string_view key) const;
-    void Decrypt(std::iostream &inStream, std::iostream &outStream, std::string_view key) const;
-    std::string CalculateChecksum(std::iostream &inStream) const;
+    void Encrypt(std::istream &inStream, std::ostream &outStream, std::string_view key) const;
+    void Decrypt(std::istream &inStream, std::ostream &outStream, std::string_view key) const;
+    std::string CalculateChecksum(std::istream &inStream) const;
 };
 
 }  // namespace CryptoGuard

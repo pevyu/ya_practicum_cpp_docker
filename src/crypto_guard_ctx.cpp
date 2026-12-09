@@ -93,10 +93,10 @@ CryptoGuardCtx::CryptoGuardCtx(CryptoGuardCtx &&) noexcept = default;
 
 CryptoGuardCtx &CryptoGuardCtx::operator=(CryptoGuardCtx &&) noexcept = default;
 
-void CryptoGuardCtx::Encrypt(std::iostream &, std::iostream &, std::string_view) const {}
+void CryptoGuardCtx::Encrypt(std::istream &, std::ostream &, std::string_view) const {}
 
-void CryptoGuardCtx::Decrypt(std::iostream &, std::iostream &, std::string_view) const {}
+void CryptoGuardCtx::Decrypt(std::istream &, std::ostream &, std::string_view) const {}
 
-std::string CryptoGuardCtx::CalculateChecksum(std::iostream &in) const { return pimpl_->CalculateChecksum(in); }
+std::string CryptoGuardCtx::CalculateChecksum(std::istream &in) const { return pimpl_->CalculateChecksum(in); }
 
 }  // namespace CryptoGuard
