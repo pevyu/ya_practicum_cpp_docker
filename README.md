@@ -1,3 +1,52 @@
+# CryptoGuard
+
+Криптографическое приложение и библиотека на базе OpenSSL — проектная работа первого модуля курса «Мидл разработчик C++».
+
+## Возможности
+
+- **encrypt** — шифрование файла (AES-256-CBC)
+- **decrypt** — дешифрование файла
+- **checksum** — подсчёт контрольной суммы (SHA-256)
+
+
+## Использование
+
+Использование:
+  app encrypt | decrypt   --input <файл> --output <файл> --password <пароль>
+  app checksum            --input <файл>
+Доступные опции:
+  -h [ --help ]         показать справку
+  -c [ --command ] arg  encrypt | decrypt | checksum
+  -i [ --input ] arg    входной файл
+  -o [ --output ] arg   выходной файл
+  -p [ --password ] arg пароль (для encrypt и decrypt)
+
+
+## Сборка
+
+Проект собирается через CMake, зависимости (OpenSSL, Boost, GTest) подтягиваются Conan'ом.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+## Запуск тестов
+
+Юнит-тесты на GoogleTest:
+
+```bash
+ctest --test-dir build
+```
+
+## Структура проекта
+
+- `src/` — исходники библиотеки и приложения
+- `tests/` — юнит-тесты (GTest)
+- `.devcontainer/` — dev-окружение в Docker (Ubuntu, GCC)
+
+---
+
 # cpp-middle-docker <!-- omit in toc -->
 
 - [Пререквизиты](#пререквизиты)
