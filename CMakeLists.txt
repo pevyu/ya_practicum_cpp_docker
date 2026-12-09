@@ -43,14 +43,18 @@ CPMAddPackage(
 
 #
 # Создаём библиотеку, в которую добавляются все используемые внутренние и внешние зависимости.
-# Такой подход удобен тем, что позволяет собрать все нужные зависимости в одном месте и затем подключать эту библиотеку как к основному приложению, так и к тестам.
+# Такой подход удобен тем, что позволяет собрать все нужные зависимости в одном месте и затем
+# подключать эту библиотеку как к основному приложению, так и к тестам.
 #
 set (target_impl ${PROJECT_NAME}_impl)
-add_library(${target_impl} INTERFACE)
+add_library(${target_impl} STATIC
+    ${CMAKE_SOURCE_DIR}/src/crypto_guard_ctx.cpp
+    ${CMAKE_SOURCE_DIR}/src/program_options.cpp
+)
 
 # Линкуем к ней сторонние библиотеки
 target_link_libraries(${target_impl}
-    INTERFACE
+    PUBLIC
         STDEXEC::stdexec
         abseil::abseil
         boost::boost
@@ -58,12 +62,12 @@ target_link_libraries(${target_impl}
         SQLite::SQLite3
         range-v3::range-v3)
 
-
-# Указываем пути до include папок сторонних библиотек
-# BUILD_INTERFACE автоматически подключает include-пути всех библиотек, указанных в target_link_libraries
-target_include_directories(${target_impl}
-    INTERFACE
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+# Указываем пути до include-папок проекта и сторонних библиотек
+target_include_directories(${target_impl} PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # Добавляем сборку CMakeLists.txt из папки src
 add_subdirectory(src)
+
+enable_testing()
+add_subdirectory(tests)

@@ -1,68 +1,57 @@
-#include <absl/strings/str_cat.h>
-#include <boost/algorithm/string.hpp>
-#include <openssl/sha.h>
-#include <range/v3/all.hpp>
-#include <sqlite3.h>
-#include <stdexec/execution.hpp>
-
-#include <array>
-#include <flat_set>
+#include <exception>
+#include <fstream>
+#include <iostream>
 #include <print>
-#include <string>
-#include <vector>
 
-namespace rs = std::ranges;
-namespace vs = std::views;
+#include "crypto_guard_ctx.h"
+#include "program_options.hpp"
 
-int main() {
-    std::println("\n\n#################### Test C++23 ####################");
-    if (__cplusplus == 202302L)
-        std::println("Hello, C++23!");
+using COMMAND_TYPE = CryptoGuard::COMMAND_TYPE;
 
-    std::flat_set<int> fs;
-    fs.emplace(1);
+int main(int argc, char *argv[]) {
+    try {
+        CryptoGuard::ProgramOptions options;
+        options.Parse(argc, argv);
 
-    std::println("\n\n#################### Test Abseil ####################");
-    std::string a = "Hello", b = "Abseil";
-    std::println("Abseil str_cat: {}", absl::StrCat(a, " ", b, "!"));
+        CryptoGuard::CryptoGuardCtx cryptoCtx;
 
-    std::println("\n\n#################### Test Boost ####################");
-    std::string text = "Boost Library Test";
-    boost::to_upper(text);
-    std::println("Boost to_upper: {}", text);
+        switch (options.GetCommand()) {
+        case COMMAND_TYPE::ENCRYPT: {
+            std::ifstream in(options.GetInputFile(), std::ios::binary);
+            std::ofstream out(options.GetOutputFile(), std::ios::binary);
+            cryptoCtx.Encrypt(in, out, options.GetPassword());
+            std::print("File encoded successfully\n");
+            break;
+        }
 
-    std::println("\n\n#################### Test OpenSSL ####################");
-    std::array<unsigned char, 12> data = {'O', 'p', 'e', 'n', 'S', 'S', 'L', ' ', 'T', 'e', 's', 't'};
-    std::array<unsigned char, SHA256_DIGEST_LENGTH> hash{};
-    SHA256(data.data(), data.size(), hash.data());
-    std::println("OpenSSL SHA256: 0x{}",
-                 vs::join(hash | vs::transform([](auto byte) { return std::format("{:02x}", byte); })) |
-                     rs::to<std::string>());
+        case COMMAND_TYPE::DECRYPT: {
+            std::ifstream in(options.GetInputFile(), std::ios::binary);
+            std::ofstream out(options.GetOutputFile(), std::ios::binary);
+            cryptoCtx.Decrypt(in, out, options.GetPassword());
+            std::print("File decoded successfully\n");
+            break;
+        }
 
-    std::println("\n\n#################### Test SQLite3 ####################");
-    sqlite3 *db;
-    if (sqlite3_open(":memory:", &db) == SQLITE_OK) {
-        std::println("SQLite3 in-memory DB opened successfully.");
-        sqlite3_close(db);
-    } else {
-        std::println("SQLite3 failed to open DB.");
+        case COMMAND_TYPE::CHECKSUM: {
+            std::ifstream in(options.GetInputFile(), std::ios::binary);
+            std::print("Checksum: {}\n", cryptoCtx.CalculateChecksum(in));
+            break;
+        }
+
+        case COMMAND_TYPE::HELP:
+            // Parse уже напечатал справку — выходим с кодом успеха.
+            break;
+
+        case COMMAND_TYPE::ERROR:
+        case COMMAND_TYPE::NONE:
+            // Parse уже напечатал сообщение об ошибке.
+            return 1;
+        }
+
+    } catch (const std::exception &e) {
+        std::print(std::cerr, "Error: {}\n", e.what());
+        return 1;
     }
 
-    std::println("\n\n#################### Test range-v3 ####################");
-    std::vector<int> nums = {1, 2, 3, 4, 5};
-    // Using sliding — not in std::ranges
-    auto windows = nums | ranges::views::sliding(3);
-    for (auto window : windows) {
-        std::print("Window: ");
-        for (int n : window)
-            std::print("{} ", n);
-        std::println("");
-    }
-
-    std::println("\n\n#################### Test stdexec ####################");
-    auto [sender_res] = stdexec::sync_wait(stdexec::just(42)).value();
-    std::println("Sender model execution resuls: {}", sender_res);
-
-    std::println("\n\nAll libraries appear functional. Enjoy!\n");
     return 0;
 }
