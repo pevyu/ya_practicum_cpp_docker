@@ -180,3 +180,18 @@ TEST(CryptoGuardCtx, DecryptWithWrongPasswordDoesNotReturnPlaintext) {
         SUCCEED();
     }
 }
+
+// Checksum до шифрования совпадает с checksum после полного раундтрипа
+TEST(CryptoGuardCtx, ChecksumUnchangedAfterRoundtrip) {
+    CryptoGuardCtx ctx;
+    const std::string plaintext = "Hello, CryptoGuard!";
+
+    std::stringstream before(plaintext);
+    const auto expected = ctx.CalculateChecksum(before);
+
+    const auto ciphertext = RunCipher(plaintext, kPassword, true);
+    const auto restored = RunCipher(ciphertext, kPassword, false);
+
+    std::stringstream after(restored);
+    EXPECT_EQ(ctx.CalculateChecksum(after), expected);
+}
