@@ -1,10 +1,14 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
 #include "program_options.hpp"
+
+using CryptoGuard::COMMAND_TYPE;
+using CryptoGuard::ProgramOptions;
 
 namespace {
 
@@ -22,21 +26,42 @@ public:
     ~TempFile() { std::remove(kExistingFile); }
 };
 
+// Превращает строковые литералы в изменяемый массив char**: Parse принимает
+// char* argv[], а тип литерала — const char[N], присвоить его в char* нельзя.
+class Argv {
+public:
+    Argv(std::initializer_list<const char *> args) {
+        for (const char *arg : args) {
+            strings_.emplace_back(arg);
+        }
+        pointers_.reserve(strings_.size());
+        for (std::string &s : strings_) {
+            pointers_.push_back(s.data());
+        }
+    }
+
+    int Argc() const { return static_cast<int>(pointers_.size()); }
+    char **Get() { return pointers_.data(); }
+
+private:
+    std::vector<std::string> strings_;
+    std::vector<char *> pointers_;
+};
+
 }  // namespace
 
 TEST(ProgramOptions, HelpPrintsUsage) {
     ProgramOptions options;
-    const char *argv[] = {"app", "--help"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--help"};
 
     // справка печатается в stdout, ошибки — в cerr
     testing::internal::CaptureStdout();
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string out = testing::internal::GetCapturedStdout();
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::HELP);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::HELP);
     // шапка справки присутствует в выводе
     EXPECT_NE(out.find("Использование:"), std::string::npos);
     // каждая опция присутствует в справке (контракт options_description)
@@ -45,31 +70,30 @@ TEST(ProgramOptions, HelpPrintsUsage) {
     EXPECT_NE(out.find("--output"), std::string::npos);
     EXPECT_NE(out.find("--password"), std::string::npos);
     EXPECT_NE(out.find("--help"), std::string::npos);
-    // справка не должна течь в поток ошибок
+    // справка не должна попадать в поток ошибок
     EXPECT_TRUE(err.empty());
 }
 
 TEST(ProgramOptions, HelpWithShortAlias) {
     ProgramOptions options;
-    const char *argv[] = {"app", "-h"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "-h"};
 
     testing::internal::CaptureStdout();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string out = testing::internal::GetCapturedStdout();
 
-    EXPECT_EQ(result, COMMAND_TYPE::HELP);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::HELP);
     EXPECT_NE(out.find("Использование:"), std::string::npos);
 }
 
 TEST(ProgramOptions, ParsesEncryptCommand) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app",      "--command", "encrypt",    "--input", kExistingFile,
-                          "--output", "out.bin",   "--password", "secret"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "encrypt", "--input", kExistingFile, "--output", "out.bin", "--password", "secret"};
 
-    EXPECT_EQ(options.Parse(argc, argv), COMMAND_TYPE::ENCRYPT);
+    options.Parse(argv.Argc(), argv.Get());
+
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ENCRYPT);
     EXPECT_EQ(options.GetInputFile(), kExistingFile);
     EXPECT_EQ(options.GetOutputFile(), "out.bin");
     EXPECT_EQ(options.GetPassword(), "secret");
@@ -78,175 +102,166 @@ TEST(ProgramOptions, ParsesEncryptCommand) {
 TEST(ProgramOptions, ParsesDecryptCommandWithShortAliases) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "decrypt", "-i", kExistingFile, "-o", "out.bin", "-p", "1234"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "decrypt", "-i", kExistingFile, "-o", "out.bin", "-p", "1234"};
 
-    EXPECT_EQ(options.Parse(argc, argv), COMMAND_TYPE::DECRYPT);
+    options.Parse(argv.Argc(), argv.Get());
+
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::DECRYPT);
     EXPECT_EQ(options.GetPassword(), "1234");
 }
 
-TEST(ProgramOptions, ParsesChecksumCommandWithoutPassword) {
+TEST(ProgramOptions, ParseChecksumCommand) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "checksum", "-i", kExistingFile, "-o", "sum.txt"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "sum.txt"};
 
-    EXPECT_EQ(options.Parse(argc, argv), COMMAND_TYPE::CHECKSUM);
+    options.Parse(argv.Argc(), argv.Get());
+
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::CHECKSUM);
     EXPECT_EQ(options.GetPassword(), "");
 }
 
 TEST(ProgramOptions, RejectsMissingCommand) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "-i", kExistingFile, "-o", "out.bin"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "-i", kExistingFile, "-o", "out.bin"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
+    EXPECT_TRUE(options.GetInputFile().empty());
 }
 
 TEST(ProgramOptions, RejectsUnknownCommand) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "compress", "-i", kExistingFile, "-o", "out"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "compress", "-i", kExistingFile, "-o", "out"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
+    EXPECT_TRUE(options.GetInputFile().empty());
 }
 
 TEST(ProgramOptions, RejectsMissingPasswordForEncrypt) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "encrypt", "-i", kExistingFile, "-o", "out.bin"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "encrypt", "-i", kExistingFile, "-o", "out.bin"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
+    EXPECT_TRUE(options.GetInputFile().empty());
 }
 
 TEST(ProgramOptions, RejectsPasswordWithChecksum) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "checksum", "-i", kExistingFile, "-o", "out.txt", "-p", "secret"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "out.txt", "-p", "secret"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
+    EXPECT_TRUE(options.GetInputFile().empty());
 }
 
 TEST(ProgramOptions, RejectsMissingInputFile) {
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "encrypt", "-i", "no_such_file.bin", "-o", "out.bin", "-p", "pass"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "encrypt", "-i", "no_such_file.bin", "-o", "out.bin", "-p", "pass"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
 }
 
 TEST(ProgramOptions, RejectsMissingRequiredOption) {
     TempFile file;
     ProgramOptions options;
-    const char *argv[] = {"app", "--command", "checksum", "-i", kExistingFile};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command", "checksum", "-i", kExistingFile};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
+    EXPECT_TRUE(options.GetInputFile().empty());
 }
 
 TEST(ProgramOptions, RejectsUnknownOption) {
     ProgramOptions options;
-    const char *argv[] = {"app", "--abrakadabra", "value"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--abrakadabra", "value"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
 }
 
 TEST(ProgramOptions, RejectsOptionWithoutValue) {
     ProgramOptions options;
-    const char *argv[] = {"app", "--command"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "--command"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
 }
 
 TEST(ProgramOptions, RejectsEmptyArguments) {
     ProgramOptions options;
-    const char *argv[] = {"app"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
 }
 
 TEST(ProgramOptions, RejectsValueWithoutOption) {
     ProgramOptions options;
-    const char *argv[] = {"app", "encrypt", "checksum"};
-    const int argc = sizeof(argv) / sizeof(argv[0]);
+    Argv argv{"app", "encrypt", "checksum"};
 
     testing::internal::CaptureStderr();
-    const COMMAND_TYPE result = options.Parse(argc, argv);
+    options.Parse(argv.Argc(), argv.Get());
     const std::string err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(result, COMMAND_TYPE::ERROR);
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::ERROR);
     EXPECT_FALSE(err.empty());
-    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::NONE);
 }
 
-TEST(ProgramOptions, SecondParseClearsStalePassword) {
+TEST(ProgramOptions, SecondParseResetsStalePassword) {
     TempFile file;
     ProgramOptions options;
-    const char *encrypt_argv[] = {"app", "--command", "encrypt", "-i", kExistingFile, "-o", "out.bin", "-p", "secret"};
-    ASSERT_EQ(options.Parse(9, encrypt_argv), COMMAND_TYPE::ENCRYPT);
+    Argv encrypt_argv{"app", "--command", "encrypt", "-i", kExistingFile, "-o", "out.bin", "-p", "secret"};
 
-    const char *checksum_argv[] = {"app", "--command", "checksum", "-i", kExistingFile, "-o", "sum.txt"};
-    EXPECT_EQ(options.Parse(7, checksum_argv), COMMAND_TYPE::CHECKSUM);
+    options.Parse(encrypt_argv.Argc(), encrypt_argv.Get());
+    ASSERT_EQ(options.GetCommand(), COMMAND_TYPE::ENCRYPT);
+
+    Argv checksum_argv{"app", "--command", "checksum", "-i", kExistingFile, "-o", "sum.txt"};
+    options.Parse(checksum_argv.Argc(), checksum_argv.Get());
+
+    EXPECT_EQ(options.GetCommand(), COMMAND_TYPE::CHECKSUM);
     EXPECT_EQ(options.GetPassword(), "");
 }

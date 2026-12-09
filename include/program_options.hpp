@@ -3,6 +3,7 @@
 #include <boost/program_options.hpp>
 #include <string>
 
+namespace CryptoGuard {
 // Результат разбора аргументов командной строки: команда или служебный
 // исход — HELP (справка) и ERROR (ошибка разбора).
 enum class COMMAND_TYPE { NONE, HELP, ENCRYPT, DECRYPT, CHECKSUM, ERROR };
@@ -17,11 +18,13 @@ public:
 
     // Разбирает argv (формат: program --command encrypt|decrypt|checksum
     //   --input <файл> --output <файл> [-p <пароль>]).
-    // Возвращает HELP при запросе справки и ERROR при ошибке
-    // (текст сообщения выводит в cerr); NONE не возвращает.
-    // Объект изменяется только при полном успехе: при ERROR и HELP
-    // все поля остаются нетронутыми.
-    COMMAND_TYPE Parse(int argc, const char **argv);
+    // Исход доступен через GetCommand():
+    //   HELP — справка напечатана в stdout;
+    //   ENCRYPT | DECRYPT | CHECKSUM — аргументы валидны, пути и пароль сохранены;
+    //   ERROR — ошибка разбора, текст сообщения выведен в cerr;
+    //   NONE после Parse() не встречается.
+    // Пути к файлам и пароль перезаписываются только при полном успехе.
+    void Parse(int argc, char *argv[]);
 
     COMMAND_TYPE GetCommand() const;
     std::string GetInputFile() const;
@@ -40,3 +43,5 @@ private:
     std::string output_file_;
     std::string password_;
 };
+
+}  // namespace CryptoGuard

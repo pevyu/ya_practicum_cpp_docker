@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <iostream>
 
+namespace CryptoGuard {
+
 namespace {
 
 constexpr char kUsage[] = "Использование: app --command encrypt|decrypt|checksum "
@@ -19,13 +21,13 @@ ProgramOptions::ProgramOptions() : desc_("Доступные опции") {
         "password,p", po::value<std::string>(), "пароль (для encrypt и decrypt)");
 }
 
-COMMAND_TYPE ProgramOptions::Parse(int argc, const char **argv) {
+void ProgramOptions::Parse(int argc, char *argv[]) {
     namespace po = boost::program_options;
 
-    // Печатает диагностику в cerr и возвращает ERROR
-    static constexpr auto fail = [](const std::string &message) {
+    // Печатает диагностику в cerr и помечает разбор как ошибочный.
+    const auto fail = [this](const std::string &message) {
         std::cerr << "Ошибка: " << message << "\n";
-        return COMMAND_TYPE::ERROR;
+        command_ = COMMAND_TYPE::ERROR;
     };
 
     po::variables_map vm;
@@ -33,16 +35,19 @@ COMMAND_TYPE ProgramOptions::Parse(int argc, const char **argv) {
         po::store(po::parse_command_line(argc, argv, desc_), vm);
         po::notify(vm);
     } catch (const std::exception &e) {
-        return fail(std::string("разбор аргументов: ") + e.what());
+        fail(std::string("разбор аргументов: ") + e.what());
+        return;
     }
 
     if (vm.count("help") != 0) {
         std::cout << kUsage << "\n" << desc_ << "\n";
-        return COMMAND_TYPE::HELP;
+        command_ = COMMAND_TYPE::HELP;
+        return;
     }
 
     if (vm.count("command") == 0) {
-        return fail("обязательна опция --command");
+        fail("обязательна опция --command");
+        return;
     }
     const std::string cmd = vm["command"].as<std::string>();
 
@@ -54,40 +59,44 @@ COMMAND_TYPE ProgramOptions::Parse(int argc, const char **argv) {
     } else if (cmd == "checksum") {
         command = COMMAND_TYPE::CHECKSUM;
     } else {
-        return fail("неизвестная команда \"" + cmd + "\"");
+        fail("неизвестная команда \"" + cmd + "\"");
+        return;
     }
 
     if (vm.count("input") == 0 || vm.count("output") == 0) {
-        return fail("обязательны опции --input и --output");
+        fail("обязательны опции --input и --output");
+        return;
     }
 
     if (command == COMMAND_TYPE::CHECKSUM && vm.count("password") != 0) {
-        return fail("опция --password не используется для checksum");
+        fail("опция --password не используется для checksum");
+        return;
     }
 
     if (command != COMMAND_TYPE::CHECKSUM && vm.count("password") == 0) {
-        return fail("для encrypt и decrypt обязателен --password");
+        fail("для encrypt и decrypt обязателен --password");
+        return;
     }
 
     const std::string input = vm["input"].as<std::string>();
     if (!std::filesystem::exists(input)) {
-        return fail("входной файл \"" + input + "\" не существует");
+        fail("входной файл \"" + input + "\" не существует");
+        return;
     }
 
-    // промежуточные переменные для обеспечения изменения
-    // локальных переменных класса только при полном успехе
+    // промежуточные переменные для изменения полей класса только при полном успехе
     const std::string output = vm["output"].as<std::string>();
     const std::string password = vm.count("password") != 0 ? vm["password"].as<std::string>() : std::string{};
 
-    // сохранение значений без падающих операций.
     command_ = command;
     input_file_ = input;
     output_file_ = output;
     password_ = password;
-    return command_;
 }
 
 COMMAND_TYPE ProgramOptions::GetCommand() const { return command_; }
 std::string ProgramOptions::GetInputFile() const { return input_file_; }
 std::string ProgramOptions::GetOutputFile() const { return output_file_; }
 std::string ProgramOptions::GetPassword() const { return password_; }
+
+}  // namespace CryptoGuard
